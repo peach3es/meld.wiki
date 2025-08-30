@@ -5,7 +5,7 @@ It allows multiple users (partners, friends, or teams) to create shared "jars," 
 
 ---
 
-## 🛠 Tech Stack
+## 1.🛠 Tech Stack
 
 - **Frontend**
   - Next.js (React framework)
@@ -34,7 +34,7 @@ It allows multiple users (partners, friends, or teams) to create shared "jars," 
 
 ---
 
-## 🏗 Architecture
+## 2.🏗 Architecture
 
 The diagram below shows how the different technologies interact across the system:
 
@@ -42,7 +42,7 @@ The diagram below shows how the different technologies interact across the syste
 
 ---
 
-## 📌 Summary
+## 3.📌 Summary
 
 Meld is built as a modern, scalable full-stack application with strong testing and deployment workflows.  
 Its focus is simplicity, collaboration, and transparency while maintaining flexibility for future integrations.
