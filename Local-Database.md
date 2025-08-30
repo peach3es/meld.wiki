@@ -229,26 +229,6 @@ Move seed config to `prisma.config.ts` as shown above.
 
 ---
 
-## Compose project & container names
-
-Compose uses the folder (or `name:` in compose) as the **project name**. Container names look like `meld-dev-db-1`.
-
-* To customize project name permanently, add at the top of `docker-compose.yml`:
-
-  ```yaml
-  name: meld-dev
-  ```
-* If you change the project name later, Compose will create a **new** volume. To reuse your old data, declare the volume as external:
-
-  ```yaml
-  volumes:
-    pgdata:
-      external: true
-      name: <old_volume_name>
-  ```
-
----
-
 ## Optional: Full local Supabase stack
 
 If you also want local **Auth/Storage/Functions**:
@@ -271,7 +251,7 @@ Migrate/seed exactly the same as above.
 
 ---
 
-## Safety rules (please read)
+# Safety rules (please read)
 
 * **Never** run dev seeds against production. The seed script refuses to run unless `APP_ENV=dev`.
 * In production (Vercel), set env vars in the dashboard; do not rely on `.env.production` files.
@@ -279,7 +259,7 @@ Migrate/seed exactly the same as above.
 
 ---
 
-## Quick reference
+# Quick reference
 
 * Start DB: `docker compose up -d db`
 * Apply schema: `npx prisma migrate dev --name <msg>`
