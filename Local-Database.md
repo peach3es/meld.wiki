@@ -1,4 +1,4 @@
-# Local Database Setup (Dev)
+# Setup Dev DB locally
 
 This guide explains how any collaborator can spin up a **local Postgres database** for the project using Docker + Prisma, seed it with demo data, and keep it persistent across restarts.
 
