@@ -197,9 +197,9 @@ If port 5432 is in use:
 
 ---
 
-## Troubleshooting
+# Troubleshooting
 
-### Docker engine not reachable (Windows)
+## Docker engine not reachable (Windows)
 
 Error like: `open //./pipe/dockerDesktopLinuxEngine: The system cannot find the file specified`.
 
@@ -208,22 +208,22 @@ Error like: `open //./pipe/dockerDesktopLinuxEngine: The system cannot find the 
 * Switch context: `docker context use desktop-linux`.
 * Smoke tests: `docker version`, `docker run --rm hello-world`.
 
-### `node prisma ...` errors (Node tries to execute a file named `prisma`)
+## `node prisma ...` errors (Node tries to execute a file named `prisma`)
 
 Use the Prisma CLI via \`\`. For env loading with `.env.local`, either:
 
 * Temporarily `copy .env.local .env` before Prisma commands, **or**
 * Install `dotenv-cli` and run: `dotenv -e .env.local -- npx prisma migrate dev`.
 
-### `Relation "X" does not exist`
+## `Relation "X" does not exist`
 
 You skipped migrations. Run `npx prisma migrate dev` (or `npx prisma db push` for quick prototyping).
 
-### UUID extensions
+## UUID extensions
 
 Not needed. The schema uses `cuid()` for IDs (app-generated strings), so no `pgcrypto`/`uuid-ossp` required.
 
-### Prisma deprecation: `package.json#prisma`
+## Prisma deprecation: `package.json#prisma`
 
 Move seed config to `prisma.config.ts` as shown above.
 
