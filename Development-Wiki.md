@@ -263,8 +263,8 @@ supabase start  # exposes local Postgres usually at port 54322
 Then set in `.env.local`:
 
 ```dotenv
-DATABASE_URL=postgresql://postgres:postgres@localhost:54322/postgres
-DIRECT_URL=postgresql://postgres:postgres@localhost:54322/postgres
+DATABASE_URL=postgresql://postgres:postgres@localhost:5432/postgres
+DIRECT_URL=postgresql://postgres:postgres@localhost:5432/postgres
 ```
 
 Migrate/seed exactly the same as above.
