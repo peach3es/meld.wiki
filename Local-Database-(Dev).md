@@ -154,7 +154,7 @@ Update `access_token` from the response.
 
 ---
 
-## Daily workflow
+# Daily workflow
 
 ```bash
 supabase start         # start local stack (once per boot)
@@ -173,7 +173,7 @@ supabase start
 
 ---
 
-## Resetting the local DB
+# Resetting the local DB
 
 **Soft reset (drop/recreate tables, keep volumes):**
 
@@ -193,7 +193,7 @@ Re-run migrate/seed afterwards.
 
 ---
 
-## Applying config changes
+# Applying config changes
 
 If you edit `supabase/config.toml` (e.g., JWT expiry), restart the stack:
 
@@ -206,7 +206,7 @@ New tokens will use the new expiry; re-login to mint one.
 
 ---
 
-## Safety rules
+# Safety rules
 
 * **Never** put the service‑role key in client apps or Postman.
 * Keep local and prod projects **separate**. On Vercel, set env vars to your **prod** Supabase project; locally use `.env.local` with **Supabase Local** values.
@@ -214,7 +214,7 @@ New tokens will use the new expiry; re-login to mint one.
 
 ---
 
-## Troubleshooting
+# Troubleshooting
 
 * **401 Unauthorized**: missing/expired bearer token; re‑login or refresh. Ensure your request has `Authorization: Bearer <token>`.
 * **403 Forbidden**: user isn’t a member of that jar; check `jarMember` in Studio or re‑seed.
