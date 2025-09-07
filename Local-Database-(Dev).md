@@ -1,273 +1,226 @@
-# Setup Dev DB locally
+# Local Supabase Dev Setup (DB + Auth)
 
-This guide explains how any collaborator can spin up a **local Postgres database** for the project using Docker + Prisma, seed it with demo data, and keep it persistent across restarts.
-
-> **TL;DR**
->
-> 1. Install Docker Desktop + Node.js
-> 2. `docker compose up -d db`
-> 3. `npx prisma generate`
-> 4. `npx prisma migrate dev --name init`
-> 5. `node --env-file=.env.local prisma/seed.mjs`
-> 6. `npx prisma studio`
+This replaces the old Docker‑only Postgres guide. It shows how any collaborator can spin up a **full local Supabase stack** (Auth + Postgres + Studio), connect Prisma, seed demo data, and test API calls.
 
 ---
 
-## Prerequisites
+## Prereqs
 
-* **Docker**
+* **Docker** (required by the Supabase CLI)
+* **Node.js 18+**
+* **Supabase CLI**
 
-  * macOS: Docker Desktop
-  * Windows: Docker Desktop + **WSL2** (Ubuntu recommended)
-  * Linux: Docker Engine + Docker Compose plugin
-* **Node.js** 18+ (20+ recommended)
-* **Git**
+  * macOS: `brew install supabase/tap/supabase`
+  * Windows/Linux: see Supabase CLI install docs
 
-> **Windows notes**
->
-> * Ensure WSL2 is installed and set as default: `wsl --set-default-version 2`
-> * In Docker Desktop → *Settings → Resources → WSL Integration* → enable your distro.
+> Tip (Windows): enable WSL2 and ensure Docker Desktop is running.
 
 ---
 
-## Environment model (Dev vs Prod)
+## 1) Start Supabase Local
 
-* **Local dev DB** runs in Docker and is controlled by `.env.local`.
-* **Production** uses Supabase (managed Postgres) with environment variables set in Vercel.
-* Seeding is **guarded** so you can’t accidentally seed anything but dev.
+From the repo root (where the `/supabase` folder will live):
 
----
-
-## Files you need
-
-Make sure the following files exist in your project folder:
-
-### 1) `docker-compose.yml`
-
-```yaml
-name: meld-dev
-services:
-  db:
-    image: postgres:16
-    restart: unless-stopped
-    environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
-      POSTGRES_DB: meld_dev
-    ports:
-      - "5432:5432"  # change left side to 5433 if 5432 is busy
-    volumes:
-      - pgdata:/var/lib/postgresql/data
-volumes:
-  pgdata:
+```bash
+supabase init           # one time
+supabase start          # starts local API + Postgres + Studio
+supabase status         # copy URLs / keys shown here
 ```
 
-> **Persistence:** Data lives in the named volume `pgdata`. Stopping/starting the container keeps your data. Only `docker compose down -v` deletes it.
+Take note of:
 
-### 2) `.env.local`
+* **API URL** (e.g. `http://127.0.0.1:54321`)
+* **DB URL** (e.g. `postgresql://postgres:postgres@127.0.0.1:54322/postgres`)
+* **anon key** (JWT string)
+* **Studio URL** (web UI to manage users & tables)
 
-```dotenv
-# Mark this environment as dev (used by seed safety guard)
+---
+
+## 2) Create `.env.local`
+
+Create or update **`.env.local`** in the repo root:
+
+```env
 APP_ENV=dev
 
-# Local Postgres
-DATABASE_URL=postgresql://postgres:postgres@localhost:5432/meld_dev
-DIRECT_URL=postgresql://postgres:postgres@localhost:5432/meld_dev
+# Prisma -> local Postgres (copy from `supabase status`)
+DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres
 
-# Seed helpers (optional)
-DEMO_USER_ID=demo-user-id
-DEMO_JAR_NAME=Demo Jar
+# Supabase Local (server-side)
+SUPABASE_URL=http://127.0.0.1:54321
+SUPABASE_ANON_KEY=<PASTE_LOCAL_ANON_KEY>
+
+# If any client code needs these
+NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321
+NEXT_PUBLIC_SUPABASE_ANON_KEY=<PASTE_LOCAL_ANON_KEY>
+
+# Seed helpers
+DEMO_USER_ID=
+OPERATING_JAR_NAME=Operating
+DEMO_JAR_NAME=Savings
 ```
 
-> If you changed the host port to 5433, update both URLs accordingly.
-
-### 3) Prisma seed guard (top of `prisma/seed.mjs`)
-
-```js
-if (process.env.APP_ENV !== 'dev') {
-  console.error('Refusing to seed non-dev DB. Set APP_ENV=dev in .env.local');
-  process.exit(1);
-}
-```
-
-### 4) Prisma config (Prisma 7-compatible)
-
-If you previously had `"prisma": { "seed": ... }` in **package.json**, move it to `prisma.config.ts`:
-
-```ts
-// prisma.config.ts
-import { defineConfig } from 'prisma/config';
-import 'dotenv/config';
-
-export default defineConfig({
-  schema: 'prisma/schema.prisma',
-  migrations: {
-    seed: 'node --env-file=.env.local prisma/seed.mjs',
-  },
-});
-```
-
-*(This file lives at the repo root.)*
+> Use the exact values printed by `supabase status` on your machine. Restart your dev server after editing envs.
 
 ---
 
-## One-time setup
-
-Run these from the repo root after cloning.
-
-0. **Install dependencies**
+## 3) Migrate Prisma against local DB
 
 ```bash
 npm install
-```
-
-1. **Start Postgres**
-
-```bash
-npm run db:up
-```
-
-2. **Generate Prisma client** (safe, codegen only)
-
-```bash
 npx prisma generate
+npx prisma migrate dev       # applies your existing migrations locally
 ```
 
-3. **Create tables** (applies migration to your local DB)
+---
+
+## 4) Create a local user in Studio
+
+Open **Studio** (URL from `supabase status`).
+
+1. Go to **Authentication → Users → Add user** (email + password)
+2. Copy that user’s **UUID**
+3. Paste it into `.env.local` as `DEMO_USER_ID`
+
+---
+
+## 5) Seed demo data
+
+The seed script is guarded to run only when `APP_ENV=dev`.
 
 ```bash
-npm run db:migrate:dev -- --name init
+node prisma/seed.mjs
 ```
 
-> If a migration already exists, you can omit `-- --name init`.
+This creates two jars (Operating + Savings), categories/budgets, and some transactions for `DEMO_USER_ID`.
 
-4. **Seed demo data**
+> Want multiple dev users (owner/member/outsider) for testing? Add their UUIDs as envs and extend the seed to upsert `jarMember` rows with different roles.
+
+---
+
+## 6) Get a `jarId` for testing
+
+**Option A (GUI):**
 
 ```bash
-npm run db:seed:dev
-# or, with Prisma config enabled:
-# npx prisma db seed
+npx prisma studio
 ```
 
-5. **Inspect data** (optional, GUI)
+Open the **Jar** table and copy the `id` of **Operating**.
+
+**Option B (quick script):**
 
 ```bash
-npm run studio
+node -e "import('@prisma/client').then(async m=>{const p=new m.PrismaClient();const u=process.env.DEMO_USER_ID;const rows=await p.jar.findMany({where:{createdBy:u},select:{id:true,name:true}});console.log(rows);await p.$disconnect();})"
 ```
+
+---
+
+## 7) Test with Postman (Bearer token flow)
+
+You can call your API with a **Supabase access token**.
+
+### 7.1 Login (password grant)
+
+```
+POST  {{SUPABASE_URL}}/auth/v1/token?grant_type=password
+Headers:  apikey: {{SUPABASE_ANON_KEY}}
+          Content-Type: application/json
+Body:     { "email": "<local-email>", "password": "<password>" }
+```
+
+Save `access_token` (and `refresh_token`) as Postman env vars.
+
+### 7.2 Call your API
+
+```
+GET  http://localhost:3000/api/jars/{{jarId}}/transactions
+Header: Authorization: Bearer {{access_token}}
+```
+
+Expect **200** with rows. For **POST** routes, send JSON and expect **201** on create.
+
+> Your server already accepts `Authorization: Bearer <JWT>` and validates it with Supabase.
+
+### 7.3 Refresh token (when access token expires)
+
+```
+POST  {{SUPABASE_URL}}/auth/v1/token?grant_type=refresh_token
+Headers: apikey: {{SUPABASE_ANON_KEY}}, Content-Type: application/json
+Body:    { "refresh_token": "{{refresh_token}}" }
+```
+
+Update `access_token` from the response.
 
 ---
 
 ## Daily workflow
 
-* Start DB: `docker compose up -d db`
-* Run app: `npm run dev`
-* Stop DB: `docker compose stop`
-* Restart DB: `docker compose restart db`
+```bash
+supabase start         # start local stack (once per boot)
+npm run dev            # start Next.js
+# prisma changes:
+npx prisma migrate dev
+node prisma/seed.mjs   # reseed if you need new demo rows
+```
 
-> Data persists across restarts. Only destroy the volume if you want a clean slate.
-
----
-
-## Resetting the local database (dev only)
-
-If you want to drop everything and reseed (keeps the Docker volume, just recreates tables):
+Stop/restart Supabase any time:
 
 ```bash
-npm run db:reset:dev
-# runs: prisma migrate reset --force --skip-seed && node --env-file=.env.local prisma/seed.mjs
+supabase stop
+supabase start
 ```
 
-Or hard reset (deletes the Docker volume and starts fresh):
+---
+
+## Resetting the local DB
+
+**Soft reset (drop/recreate tables, keep volumes):**
 
 ```bash
-docker compose down -v
-npm run db:up
-npx prisma generate                      # optional if schema changed
-npm run db:migrate:dev -- --name init    # omit --name if a migration already exists
-npm run db:seed:dev
+npx prisma migrate reset --force --skip-seed
+node prisma/seed.mjs
 ```
----
 
-## Port conflicts
-
-If port 5432 is in use:
-
-1. Change compose mapping to `"5433:5432"`.
-2. Update `.env.local` URLs to `localhost:5433`.
-
----
-
-# Troubleshooting
-
-## Docker engine not reachable (Windows)
-
-Error like: `open //./pipe/dockerDesktopLinuxEngine: The system cannot find the file specified`.
-
-* Start Docker Desktop and ensure **Linux containers**.
-* Verify WSL2: `wsl --status`, `wsl --update`, Docker → *WSL Integration* enabled.
-* Switch context: `docker context use desktop-linux`.
-* Smoke tests: `docker version`, `docker run --rm hello-world`.
-
-## `node prisma ...` errors (Node tries to execute a file named `prisma`)
-
-Use the Prisma CLI via \`\`. For env loading with `.env.local`, either:
-
-* Temporarily `copy .env.local .env` before Prisma commands, **or**
-* Install `dotenv-cli` and run: `dotenv -e .env.local -- npx prisma migrate dev`.
-
-## `Relation "X" does not exist`
-
-You skipped migrations. Run `npx prisma migrate dev` (or `npx prisma db push` for quick prototyping).
-
-## UUID extensions
-
-Not needed. The schema uses `cuid()` for IDs (app-generated strings), so no `pgcrypto`/`uuid-ossp` required.
-
-## Prisma deprecation: `package.json#prisma`
-
-Move seed config to `prisma.config.ts` as shown above.
-
----
-
-## Optional: Full local Supabase stack
-
-If you also want local **Auth/Storage/Functions**:
+**Hard reset (wipe all data/volumes):**
 
 ```bash
-# install CLI (macOS example)
-brew install supabase/tap/supabase
-supabase init
-supabase start  # exposes local Postgres usually at port 54322
+supabase stop
+supabase db reset      # or: supabase start --reset
 ```
 
-Then set in `.env.local`:
+Re-run migrate/seed afterwards.
 
-```dotenv
-DATABASE_URL=postgresql://postgres:postgres@localhost:5432/postgres
-DIRECT_URL=postgresql://postgres:postgres@localhost:5432/postgres
+---
+
+## Applying config changes
+
+If you edit `supabase/config.toml` (e.g., JWT expiry), restart the stack:
+
+```bash
+supabase stop
+supabase start
 ```
 
-Migrate/seed exactly the same as above.
+New tokens will use the new expiry; re-login to mint one.
 
 ---
 
-# Safety rules (please read)
+## Safety rules
 
-* **Never** run dev seeds against production. The seed script refuses to run unless `APP_ENV=dev`.
-* In production (Vercel), set env vars in the dashboard; do not rely on `.env.production` files.
-* Use `npx prisma migrate deploy` for prod; avoid `migrate dev` in prod.
-
----
-
-# Quick reference
-
-* Start DB: `docker compose up -d db`
-* Apply schema: `npx prisma migrate dev --name <msg>`
-* Seed: `node --env-file=.env.local prisma/seed.mjs` (or `npx prisma db seed`)
-* GUI: `npx prisma studio`
-* Stop DB: `docker compose stop`
-* Reset (drop/reseed): `npx prisma migrate reset --force --skip-seed && node --env-file=.env.local prisma/seed.mjs`
+* **Never** put the service‑role key in client apps or Postman.
+* Keep local and prod projects **separate**. On Vercel, set env vars to your **prod** Supabase project; locally use `.env.local` with **Supabase Local** values.
+* For APIs that require special privileges (e.g., delete a jar), gate with app‑level roles (e.g., `MemberRole.OWNER`) rather than special JWTs.
 
 ---
 
-If anything in this doc feels off or you hit a new error, open an issue titled \*\*“Local DB Setup: \*\*\*\* \*\***”** and paste your command + full error.
+## Troubleshooting
+
+* **401 Unauthorized**: missing/expired bearer token; re‑login or refresh. Ensure your request has `Authorization: Bearer <token>`.
+* **403 Forbidden**: user isn’t a member of that jar; check `jarMember` in Studio or re‑seed.
+* **Port conflicts**: choose different ports in `supabase/status` or stop other local DBs.
+* **500 from API**: check your dev server console; usually an env typo or failing Prisma query.
+
+---
+
+If anything changes or you hit a new error, please update this page and/or open an issue titled **“Local Supabase Setup: <short summary>”** with your command and full error output.
